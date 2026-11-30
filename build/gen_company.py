@@ -4,7 +4,7 @@ Sources (getkanal/getkanal.com, English):
   * messages/en.json → contact, careers, partnersPage, agency, premiumSetup, testimonials
   * src/components/InstagramPage.tsx → the `COPY.en` object (kept in the component on
     the live site) and src/app/[locale]/instagram/page.tsx → its metadata
-  * Sanity (public CDN API, read-only) → partners and legal pages
+  * Sanity (API CDN, read-only, SANITY_READ_TOKEN once the dataset is private) → partners and legal pages
   * join.com public jobs widget API → open positions on the careers page
 
 Sanity and join.com answers are snapshotted in build/data/*.json so the build works
@@ -27,6 +27,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, 'build', 'data')
 
 SANITY = 'https://he1ih8vg.apicdn.sanity.io/v2023-05-03/data/query/production'
+# Dataset privé : sans jeton, Sanity répond 200 avec un résultat vide (voir build.py).
+SANITY_READ_TOKEN = os.environ.get('SANITY_READ_TOKEN', '')
 QUERIES = {
     'sanity-partners.json': '*[_type == "partner"] | order(order asc) { "slug": slug.current, name, description, "logoUrl": logo.asset->url, websiteUrl, category, specialties, offer, featured, order }',
     'sanity-legal.json': '*[_type == "legalPage"] | order(title asc) { "slug": slug.current, title, lastUpdated, content }',
@@ -50,7 +52,11 @@ def snapshot(name, site):
     if os.environ.get('KANAL_REFRESH') == '1' or not os.path.exists(path):
         try:
             if name in QUERIES:
-                data = _fetch(SANITY + '?query=' + urllib.parse.quote(QUERIES[name]))
+                auth = {'Authorization': f'Bearer {SANITY_READ_TOKEN}'} if SANITY_READ_TOKEN else {}
+                data = _fetch(SANITY + '?query=' + urllib.parse.quote(QUERIES[name]) + '&perspective=published', auth)
+                if not data.get('result') and os.path.exists(path):
+                    print(f'gen_company: Sanity returned nothing for {name} (private dataset: set SANITY_READ_TOKEN), snapshot kept')
+                    return json.load(open(path, encoding='utf-8'))
             else:  # jeton public du widget join.com, lu dans CareersPage.tsx
                 src = open(os.path.join(site, 'src/components/CareersPage.tsx'), encoding='utf-8').read()
                 bundle = urllib.request.urlopen(re.search(r"'(https://join\.com/api/widget/bundle/[^']+)'", src).group(1), timeout=15).read().decode()

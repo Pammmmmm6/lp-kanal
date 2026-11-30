@@ -53,6 +53,10 @@ def hand_pages():
 
 
 SANITY = 'https://he1ih8vg.apicdn.sanity.io/v2023-05-03/data/query/production'
+# Le dataset Sanity est privé : une requête sans jeton répond 200 avec un résultat
+# vide. SANITY_READ_TOKEN (jeton Viewer, le même que le site) est envoyé s'il est
+# défini ; sans lui, l'instantané local est gardé au lieu d'être vidé.
+SANITY_READ_TOKEN = os.environ.get('SANITY_READ_TOKEN', '')
 CONSENT_IMPLICIT = (  # identique au layout du site quand la bannière cookies est désactivée
     "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}\n"
     "gtag('consent','default',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',"
@@ -76,10 +80,15 @@ def site_scripts():
     if os.environ.get('KANAL_REFRESH') == '1':
         import urllib.parse, urllib.request
         q = urllib.parse.quote('*[_type=="siteSettings"][0]{headScripts,bodyScripts}')
-        with urllib.request.urlopen(f'{SANITY}?query={q}', timeout=20) as r:
+        auth = {'Authorization': f'Bearer {SANITY_READ_TOKEN}'} if SANITY_READ_TOKEN else {}
+        req = urllib.request.Request(f'{SANITY}?query={q}&perspective=published', headers=auth)
+        with urllib.request.urlopen(req, timeout=20) as r:
             data = json.load(r)['result']
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=1, ensure_ascii=False)
+        if data:
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=1, ensure_ascii=False)
+        else:
+            print('build: Sanity returned no siteSettings (private dataset: set SANITY_READ_TOKEN), snapshot kept')
     with open(path, encoding='utf-8') as f:
         return json.load(f) or {}
 
