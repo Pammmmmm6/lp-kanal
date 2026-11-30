@@ -84,7 +84,8 @@ Check the console has no errors and `document.documentElement.scrollWidth - inne
   HomeScrollTracker, ChatWidget. Rebuild it whenever `src/lib/tracking` changes on the live site.
 - `<head>` (build.py `tracking_block`): `window.KANAL_LIVE` (true only on getkanal.com), the implicit
   consent snippet (cookie banner off in production), GTM from Sanity `siteSettings.headScripts`
-  (snapshot in `build/data/sanity-site-scripts.json`, `KANAL_REFRESH=1` to refresh), the Organization
+  (snapshot in `build/data/sanity-site-scripts.json`, `KANAL_REFRESH=1` to refresh; the dataset is
+  private, so the refresh needs `SANITY_READ_TOKEN`, without it the snapshot is kept), the Organization
   JSON-LD and the RSS link.
 - Forms post the exact payloads of the live components to the same routes: contact → `/api/contact`,
   careers → `/api/careers`, premium → `/api/premium-order`, tool audit → `/api/contact`
